@@ -1,0 +1,63 @@
+name: CodeQL
+
+on:
+  push:
+    branches:
+      - "**"
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      # The CodeQL action reads workflow run metadata during post-processing.
+      actions: read
+      # Required to commit the generated SARIF report back to the branch.
+      contents: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        language:
+          - python
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          # Python needs no build step.
+          build-mode: none
+          # Broader security coverage than the default query suite.
+          queries: security-extended
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
+          # Write the SARIF report into the project's reports/ directory.
+          output: reports
+          # Code scanning is unavailable on this private, user-owned repo, so
+          # keep the report locally instead of uploading it to GitHub.
+          upload: never
+
+      - name: Commit CodeQL report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$(git status --porcelain reports)" ]; then
+            echo "No report changes to commit."
+            exit 0
+          fi
+          git add reports
+          git commit -m "chore: update CodeQL report"
+          git push
