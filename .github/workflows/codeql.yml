@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     permissions:
+      # The CodeQL action reads workflow run metadata during post-processing.
+      actions: read
       # Required to commit the generated SARIF report back to the branch.
       contents: write
 
