@@ -16,10 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     permissions:
-      actions: read
-      contents: read
-      security-events: write
-      packages: read
+      # Required to commit the generated SARIF report back to the branch.
+      contents: write
 
     strategy:
       fail-fast: false
@@ -44,3 +42,20 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
+          # Write the SARIF report into the project's reports/ directory.
+          output: reports
+          # Code scanning is unavailable on this private, user-owned repo, so
+          # keep the report locally instead of uploading it to GitHub.
+          upload: never
+
+      - name: Commit CodeQL report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$(git status --porcelain reports)" ]; then
+            echo "No report changes to commit."
+            exit 0
+          fi
+          git add reports
+          git commit -m "chore: update CodeQL report"
+          git push
